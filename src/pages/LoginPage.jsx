@@ -10,18 +10,19 @@ import {
     CardTitle,
 } from "@/components/ui/card"
 import heroImg from "@/assets/hero.png"
+import { useNavigate } from "react-router-dom"
+import { loginApi } from "@/api/auth"
 
 function LoginPage() {
-    const [form, setForm] = useState({ email: "", password: "" })
+    const [form, setForm] = useState({ username: "", password: "" })
     const [errors, setErrors] = useState({})
+    const [apiError, setApiError] = useState("")
+    const [loading, setLoading] = useState(false)
+    const navigate = useNavigate()
 
     function validate() {
         const errs = {}
-        if (!form.email) {
-            errs.email = "Email is required"
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            errs.email = "Enter a valid email address"
-        }
+        if (!form.username) errs.username = "Username is required"
         if (!form.password) {
             errs.password = "Password is required"
         } else if (form.password.length < 6) {
@@ -34,16 +35,26 @@ function LoginPage() {
         const { id, value } = e.target
         setForm(prev => ({ ...prev, [id]: value }))
         if (errors[id]) setErrors(prev => ({ ...prev, [id]: "" }))
+        if (apiError) setApiError("")
     }
 
-    function handleSubmit(e) {
+    async function handleSubmit(e) {
         e.preventDefault()
         const errs = validate()
         if (Object.keys(errs).length > 0) {
             setErrors(errs)
             return
         }
-        console.log("Login:", form)
+        setLoading(true)
+        setApiError("")
+        try {
+            await loginApi(form)
+            navigate("/dashboard")
+        } catch (err) {
+            setApiError(err.message)
+        } finally {
+            setLoading(false)
+        }
     }
 
     return (
@@ -90,19 +101,26 @@ function LoginPage() {
 
                     <form onSubmit={handleSubmit} noValidate>
                         <CardContent className="grid gap-5">
+
+                            {apiError && (
+                                <div className="rounded-lg bg-destructive/10 border border-destructive/30 px-4 py-3 text-sm text-destructive">
+                                    {apiError}
+                                </div>
+                            )}
+
                             <div className="grid gap-2">
-                                <Label htmlFor="email">Email</Label>
+                                <Label htmlFor="username">Username</Label>
                                 <Input
-                                    id="email"
-                                    type="email"
-                                    placeholder="name@example.com"
-                                    value={form.email}
+                                    id="username"
+                                    type="text"
+                                    placeholder="Enter your username"
+                                    value={form.username}
                                     onChange={handleChange}
-                                    aria-invalid={!!errors.email}
+                                    aria-invalid={!!errors.username}
                                     className="h-10 text-base sm:text-sm"
                                 />
-                                {errors.email && (
-                                    <p className="text-xs text-destructive">{errors.email}</p>
+                                {errors.username && (
+                                    <p className="text-xs text-destructive">{errors.username}</p>
                                 )}
                             </div>
 
@@ -130,8 +148,13 @@ function LoginPage() {
                                 )}
                             </div>
 
-                            <Button type="submit" className="w-full mt-1 h-10 text-sm sm:text-base" size="lg">
-                                Sign In
+                            <Button
+                                type="submit"
+                                className="w-full mt-1 h-10 text-sm sm:text-base"
+                                size="lg"
+                                disabled={loading}
+                            >
+                                {loading ? "Signing in..." : "Sign In"}
                             </Button>
                         </CardContent>
                     </form>
